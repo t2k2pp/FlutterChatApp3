@@ -141,6 +141,9 @@ class ChatProvider extends ChangeNotifier {
   }) async {
     if (content.trim().isEmpty || _currentConversation == null) return;
 
+    // ローディング中は重複呼び出しを防止（ローカルLLMは応答が遅いためリトライ不要）
+    if (_isLoading) return;
+
     _error = null;
     _isLoading = true;
     notifyListeners();
@@ -267,8 +270,35 @@ $agenticSearchContext''';
       await for (final chunk in stream) {
         fullResponse += chunk;
         
+        // 思考プロセス（<think>, <thought>, 等）の抽出処理
+        String content = fullResponse;
+        String? thinkingContent;
+        
+        final tags = ['think', 'thought', 'reasoning', 'step'];
+        for (final tag in tags) {
+          final startTag = '<$tag>';
+          final endTag = '</$tag>';
+          
+          final startIdx = fullResponse.toLowerCase().indexOf(startTag);
+          if (startIdx != -1) {
+            final endIdx = fullResponse.toLowerCase().indexOf(endTag, startIdx + startTag.length);
+            if (endIdx != -1) {
+              // 終了タグまで受信済み
+              thinkingContent = fullResponse.substring(startIdx + startTag.length, endIdx).trim();
+              content = fullResponse.substring(0, startIdx) + 
+                        fullResponse.substring(endIdx + endTag.length);
+            } else {
+              // ストリーミング中（終了タグ未着）
+              thinkingContent = fullResponse.substring(startIdx + startTag.length).trim();
+              content = fullResponse.substring(0, startIdx);
+            }
+            break; // 1つ見つかれば終了
+          }
+        }
+        
         final updatedAssistantMessage = assistantMessage.copyWith(
-          content: fullResponse,
+          content: content,
+          thinkingContent: thinkingContent,
           isStreaming: true,
         );
 
@@ -279,9 +309,33 @@ $agenticSearchContext''';
         notifyListeners();
       }
 
-      // ストリーミング完了
+      // ストリーミング完了時の最終メッセージ
+      String finalContent = fullResponse;
+      String? finalThinkingContent;
+      
+      final tags = ['think', 'thought', 'reasoning', 'step'];
+      for (final tag in tags) {
+        final startTag = '<$tag>';
+        final endTag = '</$tag>';
+        
+        final startIdx = fullResponse.toLowerCase().indexOf(startTag);
+        if (startIdx != -1) {
+          final endIdx = fullResponse.toLowerCase().indexOf(endTag, startIdx + startTag.length);
+          if (endIdx != -1) {
+            finalThinkingContent = fullResponse.substring(startIdx + startTag.length, endIdx).trim();
+            finalContent = fullResponse.substring(0, startIdx) + 
+                           fullResponse.substring(endIdx + endTag.length);
+          } else {
+            finalThinkingContent = fullResponse.substring(startIdx + startTag.length).trim();
+            finalContent = fullResponse.substring(0, startIdx);
+          }
+          break;
+        }
+      }
+
       final finalAssistantMessage = assistantMessage.copyWith(
-        content: fullResponse,
+        content: finalContent,
+        thinkingContent: finalThinkingContent,
         isStreaming: false,
       );
 

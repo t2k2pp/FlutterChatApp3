@@ -29,6 +29,7 @@ class LlmProviderScreen extends StatelessWidget {
             },
             itemBuilder: (context) => [
               _buildMenuItem(LlmProviderType.llamaCpp, 'Llama.cpp (ローカル)', Icons.computer),
+              _buildMenuItem(LlmProviderType.vllm, 'vLLM (ローカル)', Icons.memory),
               _buildMenuItem(LlmProviderType.claude, 'Claude (Anthropic)', Icons.psychology),
               _buildMenuItem(LlmProviderType.openai, 'ChatGPT (OpenAI)', Icons.chat),
               _buildMenuItem(LlmProviderType.gemini, 'Gemini (Google)', Icons.auto_awesome),
@@ -264,12 +265,37 @@ class LlmProviderScreen extends StatelessWidget {
     final maxTokensController = TextEditingController(text: (config.maxTokens ?? 8192).toString());
     final isAzure = config.type == LlmProviderType.azureOpenai;
     final isClaude = config.type == LlmProviderType.claude || config.type == LlmProviderType.azureClaude;
+    final isLocalLlm = config.type == LlmProviderType.llamaCpp || config.type == LlmProviderType.vllm;
     bool useMaxTokens = config.useMaxTokens;
+
+    List<String>? availableModels;
+    bool isFetchingModels = false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) {
+        Future<void> fetchModels() async {
+          setDialogState(() => isFetchingModels = true);
+          final tempConfig = config.copyWith(
+            baseUrl: urlController.text.trim(),
+            apiKey: keyController.text.trim(),
+          );
+          final models = await manager.fetchModelsForConfig(tempConfig);
+          setDialogState(() {
+            isFetchingModels = false;
+            if (models.isNotEmpty) {
+              availableModels = models;
+              if (!models.contains(modelController.text.trim())) {
+                modelController.text = models.first;
+              }
+            } else {
+              availableModels = null;
+            }
+          });
+        }
+
+        return AlertDialog(
           backgroundColor: AppTheme.darkCard,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Text('${config.name}を編集', style: const TextStyle(color: AppTheme.textPrimary)),
@@ -287,6 +313,59 @@ class LlmProviderScreen extends StatelessWidget {
                   _buildTextField(deploymentController, 'デプロイメント名', Icons.rocket_launch),
                   const SizedBox(height: 16),
                   _buildTextField(apiVersionController, 'APIバージョン', Icons.history),
+                ] else if (isLocalLlm) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: availableModels != null
+                            ? DropdownButtonFormField<String>(
+                                value: availableModels!.contains(modelController.text) ? modelController.text : availableModels!.first,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'モデル',
+                                  labelStyle: TextStyle(color: AppTheme.textMuted),
+                                  prefixIcon: Icon(Icons.smart_toy, color: AppTheme.textMuted),
+                                  filled: true,
+                                  fillColor: AppTheme.darkBackground,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                ),
+                                dropdownColor: AppTheme.darkSurface,
+                                style: const TextStyle(color: AppTheme.textPrimary),
+                                items: availableModels!.map((m) {
+                                  return DropdownMenuItem(
+                                    value: m,
+                                    child: Text(
+                                      m,
+                                      style: const TextStyle(color: AppTheme.textPrimary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setDialogState(() => modelController.text = val);
+                                  }
+                                },
+                              )
+                            : _buildTextField(modelController, 'モデル', Icons.smart_toy),
+                      ),
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4.0),
+                        child: IconButton(
+                          onPressed: isFetchingModels ? null : fetchModels,
+                          icon: isFetchingModels
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Icon(Icons.refresh, color: AppTheme.primaryColor),
+                          tooltip: 'モデル一覧を取得',
+                        ),
+                      ),
+                    ],
+                  ),
                 ] else
                   _buildTextField(modelController, 'モデル', Icons.smart_toy),
                 const SizedBox(height: 16),
@@ -345,9 +424,9 @@ class LlmProviderScreen extends StatelessWidget {
               child: const Text('保存'),
             ),
           ],
-        ),
-      ),
-    );
+        );
+      },
+    ));
   }
 
   Widget _buildTextField(
@@ -378,6 +457,8 @@ class LlmProviderScreen extends StatelessWidget {
     switch (type) {
       case LlmProviderType.llamaCpp:
         return Colors.orange;
+      case LlmProviderType.vllm:
+        return Colors.teal;
       case LlmProviderType.claude:
         return const Color(0xFFCC785C);
       case LlmProviderType.openai:
@@ -395,6 +476,8 @@ class LlmProviderScreen extends StatelessWidget {
     switch (type) {
       case LlmProviderType.llamaCpp:
         return Icons.computer;
+      case LlmProviderType.vllm:
+        return Icons.memory;
       case LlmProviderType.claude:
         return Icons.psychology;
       case LlmProviderType.openai:

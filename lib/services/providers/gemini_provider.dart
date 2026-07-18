@@ -31,6 +31,9 @@ class GeminiProvider implements LlmProvider {
   }
 
   @override
+  Future<List<String>> getModels() async => [];
+
+  @override
   Future<String> getChatCompletion(List<Message> messages) async {
     if (config.apiKey == null) {
       throw Exception('Gemini API key is required');

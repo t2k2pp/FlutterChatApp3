@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../services/llm_provider.dart';
 import '../services/providers/llamacpp_provider.dart';
+import '../services/providers/vllm_provider.dart';
 import '../services/providers/claude_provider.dart';
 import '../services/providers/openai_provider.dart';
 import '../services/providers/gemini_provider.dart';
@@ -92,6 +93,8 @@ class LlmProviderManager extends ChangeNotifier {
     switch (config.type) {
       case LlmProviderType.llamaCpp:
         return LlamaCppProvider(config: config);
+      case LlmProviderType.vllm:
+        return VllmProvider(config: config);
       case LlmProviderType.claude:
         return ClaudeProvider(config: config);
       case LlmProviderType.openai:
@@ -158,12 +161,27 @@ class LlmProviderManager extends ChangeNotifier {
     return _isConnected;
   }
 
+  /// 指定した設定に基づいてモデル一覧を一時取得
+  Future<List<String>> fetchModelsForConfig(LlmProviderConfig config) async {
+    final provider = _createProvider(config);
+    try {
+      return await provider.getModels();
+    } catch (e) {
+      return [];
+    } finally {
+      provider.dispose();
+    }
+  }
+
   /// デフォルトプロバイダーを追加
   Future<void> addDefaultProvider(LlmProviderType type) async {
     LlmProviderConfig config;
     switch (type) {
       case LlmProviderType.llamaCpp:
         config = LlmProviderConfig.defaultLlamaCpp;
+        break;
+      case LlmProviderType.vllm:
+        config = LlmProviderConfig.defaultVllm;
         break;
       case LlmProviderType.claude:
         config = LlmProviderConfig.defaultClaude;

@@ -23,11 +23,21 @@ class ClaudeProvider implements LlmProvider {
     try {
       // Claude APIはシンプルなpingエンドポイントがないため、
       // 空のリクエストで認証テスト
-      return true;
+      final response = await _client.get(
+        Uri.parse('${config.baseUrl}/models'),
+        headers: {
+          'x-api-key': config.apiKey!,
+          'anthropic-version': '2023-06-01',
+        },
+      );
+      return response.statusCode == 200;
     } catch (e) {
       return false;
     }
   }
+
+  @override
+  Future<List<String>> getModels() async => [];
 
   @override
   Future<String> getChatCompletion(List<Message> messages) async {

@@ -44,6 +44,9 @@ class AzureClaudeProvider implements LlmProvider {
   }
 
   @override
+  Future<List<String>> getModels() async => [];
+
+  @override
   Future<String> getChatCompletion(List<Message> messages) async {
     final apiMessages = _convertMessages(messages);
     final systemPrompt = _extractSystemPrompt(messages);

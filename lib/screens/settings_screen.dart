@@ -463,17 +463,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
-          Row(
-            children: [
-              Text(
-                value,
-                style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: Text(
+                    value,
+                    style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),

@@ -29,6 +29,25 @@ class LlamaCppProvider implements LlmProvider {
   }
 
   @override
+  Future<List<String>> getModels() async {
+    try {
+      final response = await _client.get(
+        Uri.parse('${config.baseUrl}/models'),
+        headers: {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final models = (data['data'] as List?)?.map((e) => e['id'] as String).toList();
+        return models ?? [];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  @override
   Future<String> getChatCompletion(List<Message> messages) async {
     final response = await _client.post(
       Uri.parse('${config.baseUrl}/chat/completions'),

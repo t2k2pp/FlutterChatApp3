@@ -34,6 +34,9 @@ class OpenAIProvider implements LlmProvider {
   }
 
   @override
+  Future<List<String>> getModels() async => [];
+
+  @override
   Future<String> getChatCompletion(List<Message> messages) async {
     if (config.apiKey == null) {
       throw Exception('OpenAI API key is required');

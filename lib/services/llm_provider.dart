@@ -2,12 +2,13 @@ import '../models/message.dart';
 
 /// LLMプロバイダーの種類
 enum LlmProviderType {
-  llamaCpp,      // ローカルLlama.cpp
-  claude,        // Anthropic Claude
-  openai,        // OpenAI ChatGPT
-  gemini,        // Google Gemini
-  azureOpenai,   // Azure OpenAI Service
-  azureClaude,   // Azure AI Foundry Claude
+  llamaCpp, // ローカルLlama.cpp
+  vllm, // vLLM (ローカル)
+  claude, // Anthropic Claude
+  openai, // OpenAI ChatGPT
+  gemini, // Google Gemini
+  azureOpenai, // Azure OpenAI Service
+  azureClaude, // Azure AI Foundry Claude
 }
 
 /// LLMプロバイダーの設定
@@ -17,10 +18,10 @@ class LlmProviderConfig {
   final String baseUrl;
   final String? apiKey;
   final String? model;
-  final String? deploymentName;  // Azure用デプロイメント名
-  final String? apiVersion;      // Azure用APIバージョン
-  final int? maxTokens;          // 最大出力トークン数
-  final bool? _useMaxTokens;     // max_tokensを使用するか（オプションのAPI用）
+  final String? deploymentName; // Azure用デプロイメント名
+  final String? apiVersion; // Azure用APIバージョン
+  final int? maxTokens; // 最大出力トークン数
+  final bool? _useMaxTokens; // max_tokensを使用するか（オプションのAPI用）
   final Map<String, dynamic>? options;
 
   const LlmProviderConfig({
@@ -40,14 +41,15 @@ class LlmProviderConfig {
   bool get useMaxTokens => _useMaxTokens ?? false;
 
   /// max_tokensが必須かどうか（Claude系）
-  bool get isMaxTokensRequired => type == LlmProviderType.claude || type == LlmProviderType.azureClaude;
+  bool get isMaxTokensRequired =>
+      type == LlmProviderType.claude || type == LlmProviderType.azureClaude;
 
   /// 実際に使用するmax_tokens値
   int? get effectiveMaxTokens {
     if (isMaxTokensRequired) {
-      return maxTokens ?? 8192;  // Claude系は必須なのでデフォルト値を返す
+      return maxTokens ?? 131072; // Claude系は必須なのでデフォルト値を返す
     }
-    return useMaxTokens ? maxTokens : null;  // オプションの場合はuseMaxTokensに従う
+    return useMaxTokens ? maxTokens : null; // オプションの場合はuseMaxTokensに従う
   }
 
   LlmProviderConfig copyWith({
@@ -149,6 +151,13 @@ class LlmProviderConfig {
     baseUrl: 'https://your-resource.services.ai.azure.com',
     model: 'claude-3-5-sonnet-20241022',
   );
+
+  static LlmProviderConfig get defaultVllm => const LlmProviderConfig(
+    type: LlmProviderType.vllm,
+    name: 'vLLM',
+    baseUrl: 'http://localhost:8000/v1',
+    model: 'default',
+  );
 }
 
 /// LLMプロバイダーのインターフェース
@@ -157,6 +166,9 @@ abstract class LlmProvider {
 
   /// 接続テスト
   Future<bool> testConnection();
+
+  /// 利用可能なモデルの一覧を取得
+  Future<List<String>> getModels();
 
   /// チャット補完（同期）
   Future<String> getChatCompletion(List<Message> messages);
